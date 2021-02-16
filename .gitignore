@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+coverage/
+*.js
+*.d.ts
+*.js.map
+!jest.config.js
+.env
+.DS_Store
+*.log
+tmp/
