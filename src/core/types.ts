@@ -4,6 +4,7 @@ export type Timestamp = number;
 
 export interface CRDTState {
   readonly type: string;
+  [key: string]: unknown;
 }
 
 export interface CRDT<S extends CRDTState> {
