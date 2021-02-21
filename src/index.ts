@@ -5,3 +5,5 @@ export * from './sets';
 export * from './registers';
 export * from './maps';
 export * from './sync';
+export * from './storage';
+export * from './merkle';
