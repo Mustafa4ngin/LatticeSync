@@ -123,12 +123,15 @@ describe('AntiEntropyProtocol', () => {
     expect(history[0].status).toBe('complete');
   });
 
-  it('should detect stale peers', () => {
+  it('should detect stale peers', (done) => {
     protocol.addPeer('b');
     const round = protocol.initiateSyncRound('b')!;
     protocol.completeSyncRound(round.roundId, true);
-    const stale = protocol.stalePeers(0);
-    expect(stale).toContain('b');
+    setTimeout(() => {
+      const stale = protocol.stalePeers(1);
+      expect(stale).toContain('b');
+      done();
+    }, 5);
   });
 
   it('should return config', () => {
