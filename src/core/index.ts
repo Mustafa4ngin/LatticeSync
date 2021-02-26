@@ -2,3 +2,4 @@ export * from './types';
 export * from './errors';
 export * from './version';
 export * from './config';
+export * from './utils';
