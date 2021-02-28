@@ -53,6 +53,22 @@ Each CRDT implements the semilattice merge operation guaranteeing:
 - **Associativity**: merge(merge(a, b), c) = merge(a, merge(b, c))
 - **Idempotency**: merge(a, a) = a
 
+## API Quick Reference
+
+| CRDT | Operations | Conflict Strategy |
+|------|-----------|------------------|
+| GCounter | increment, merge, delta | Max per node |
+| PNCounter | increment, decrement, merge | Decomposed max |
+| BoundedCounter | increment, decrement, transferQuota | Bounded + quota |
+| GSet | add, merge | Set union |
+| TwoPhaseSet | add, remove, merge | Remove wins |
+| ORSet | add, remove, merge | Add wins (tags) |
+| LWWSet | add, remove, merge | Last writer wins |
+| LWWRegister | set, merge | Last writer wins |
+| MVRegister | set, merge, resolve | Multi-value |
+| LWWMap | set, delete, merge | Per-key LWW |
+| ORMap | set, delete, merge | Per-key add-wins |
+
 ## License
 
 MIT
