@@ -6,5 +6,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'js', 'json'],
   collectCoverageFrom: ['src/**/*.ts', '!src/**/index.ts'],
   coverageDirectory: 'coverage',
-  diagnostics: false,
+  transform: {
+    '^.+\\.ts$': ['ts-jest', { diagnostics: false }],
+  },
 };
