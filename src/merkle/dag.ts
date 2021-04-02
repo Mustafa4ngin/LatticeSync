@@ -25,6 +25,7 @@ export class MerkleDAG {
   private _roots: Set<string>;
   private _nodeId: NodeId;
   private _counter: number;
+  private _depthCache: Map<string, number>;
 
   constructor(nodeId: NodeId) {
     this._nodes = new Map();
@@ -33,6 +34,7 @@ export class MerkleDAG {
     this._roots = new Set();
     this._nodeId = nodeId;
     this._counter = 0;
+    this._depthCache = new Map();
   }
 
   get nodeId(): NodeId {
@@ -67,6 +69,7 @@ export class MerkleDAG {
       this._children.get(pid)!.add(id);
     }
     this._tips.add(id);
+    this._depthCache.clear();
 
     if (parentIds.length === 0) {
       this._roots.add(id);
@@ -209,6 +212,7 @@ export class MerkleDAG {
       }
     }
     this._recomputeTips();
+    this._depthCache.clear();
     return added;
   }
 
@@ -257,17 +261,26 @@ export class MerkleDAG {
       }
     }
     dag._recomputeTips();
+    dag._depthCache.clear();
     return dag;
   }
 
   private _depth(id: string): number {
+    const cached = this._depthCache.get(id);
+    if (cached !== undefined) return cached;
     const node = this._nodes.get(id);
-    if (!node || node.parents.length === 0) return 0;
+    if (!node || node.parents.length === 0) {
+      this._depthCache.set(id, 0);
+      return 0;
+    }
     let maxParentDepth = 0;
     for (const pid of node.parents) {
-      maxParentDepth = Math.max(maxParentDepth, this._depth(pid));
+      const d = this._depth(pid);
+      if (d > maxParentDepth) maxParentDepth = d;
     }
-    return maxParentDepth + 1;
+    const depth = maxParentDepth + 1;
+    this._depthCache.set(id, depth);
+    return depth;
   }
 
   private _recomputeTips(): void {

@@ -163,4 +163,37 @@ describe('MerkleDAG', () => {
     const lca = dag.lowestCommonAncestor(n1.id, n2.id);
     expect(lca).toBeNull();
   });
+
+  it('should cache depth and invalidate on append', () => {
+    const dag = new MerkleDAG('a');
+    const n1 = dag.append({ type: 'v1' });
+    const n2 = dag.append({ type: 'v2' });
+    expect(dag.depth(n2.id)).toBe(1);
+    expect(dag.depth(n2.id)).toBe(1);
+    const n3 = dag.append({ type: 'v3' });
+    expect(dag.depth(n3.id)).toBe(2);
+  });
+
+  it('should return correct depth and stats for deep chain', () => {
+    const dag = new MerkleDAG('a');
+    let prev: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const n = dag.append({ type: `v${i}` }, prev ? [prev] : []);
+      prev = n.id;
+    }
+    const stats = dag.stats();
+    expect(stats.maxDepth).toBe(19);
+    expect(stats.nodeCount).toBe(20);
+  });
+
+  it('should find LCA efficiently in branching DAG', () => {
+    const dag = new MerkleDAG('a');
+    const root = dag.append({ type: 'root' });
+    const a1 = dag.append({ type: 'a1' }, [root.id]);
+    const a2 = dag.append({ type: 'a2' }, [a1.id]);
+    const b1 = dag.append({ type: 'b1' }, [root.id]);
+    const b2 = dag.append({ type: 'b2' }, [b1.id]);
+    expect(dag.lowestCommonAncestor(a2.id, b2.id)).toBe(root.id);
+    expect(dag.lowestCommonAncestor(a2.id, a1.id)).toBe(a1.id);
+  });
 });
