@@ -25,7 +25,7 @@ describe('Interval Tree Clock', () => {
     const [a, b] = itcFork(seed);
     const a1 = itcEvent(a);
     const joined = itcJoin(a1, b);
-    expect(joined.id).toBe(1);
+    expect(joined.id).toEqual([1, 1]);
   });
 
   it('should track causality after fork-event-join', () => {
@@ -35,7 +35,7 @@ describe('Interval Tree Clock', () => {
     const b1 = itcEvent(b);
     const joined = itcJoin(a1, b1);
     const final = itcEvent(joined);
-    expect(typeof final.event).toBe('number');
+    expect(final.event).toBeDefined();
   });
 
   it('should compare events with leq', () => {
@@ -51,6 +51,6 @@ describe('Interval Tree Clock', () => {
     const b1 = itcEvent(b);
     const ab = itcJoin(a1, b1);
     const abc = itcJoin(ab, c);
-    expect(abc.id).toBe(1);
+    expect(abc.id).toBeDefined();
   });
 });
