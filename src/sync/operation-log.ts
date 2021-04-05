@@ -20,6 +20,7 @@ export class OperationLog {
   private _clock: VectorClock;
   private _sequence: number;
   private _delivered: Set<string>;
+  private _deliveredSeqs: Set<number>;
   private _pendingBuffer: LogEntry[];
   private _maxSize: number;
 
@@ -29,6 +30,7 @@ export class OperationLog {
     this._clock = new VectorClock(nodeId);
     this._sequence = 0;
     this._delivered = new Set();
+    this._deliveredSeqs = new Set();
     this._pendingBuffer = [];
     this._maxSize = maxSize;
   }
@@ -60,6 +62,7 @@ export class OperationLog {
     };
     this._entries.push(entry);
     this._delivered.add(this._entryKey(entry));
+    this._deliveredSeqs.add(entry.sequence);
     if (this._entries.length > this._maxSize) {
       this._entries = this._entries.slice(-this._maxSize);
     }
@@ -68,30 +71,32 @@ export class OperationLog {
 
   receive(remote: LogEntry[]): number {
     let applied = 0;
-    const remaining = [...remote];
+    let remaining = remote.filter(e => !this._delivered.has(this._entryKey(e)));
 
     let progress = true;
     while (progress && remaining.length > 0) {
       progress = false;
-      for (let i = remaining.length - 1; i >= 0; i--) {
-        const entry = remaining[i];
+      const next: LogEntry[] = [];
+      for (const entry of remaining) {
         const key = this._entryKey(entry);
         if (this._delivered.has(key)) {
-          remaining.splice(i, 1);
           progress = true;
           continue;
         }
         if (this._causallyReady(entry)) {
           this._entries.push(entry);
           this._delivered.add(key);
+          this._deliveredSeqs.add(entry.sequence);
           this._clock.mergeInPlace(
             VectorClock.fromState(this._nodeId, { entries: entry.vectorClock })
           );
-          remaining.splice(i, 1);
           applied++;
           progress = true;
+        } else {
+          next.push(entry);
         }
       }
+      remaining = next;
     }
 
     this._pendingBuffer.push(...remaining);
@@ -149,6 +154,7 @@ export class OperationLog {
   clear(): void {
     this._entries = [];
     this._delivered.clear();
+    this._deliveredSeqs.clear();
     this._pendingBuffer = [];
     this._sequence = 0;
   }
@@ -161,8 +167,7 @@ export class OperationLog {
 
   private _causallyReady(entry: LogEntry): boolean {
     for (const dep of entry.causalDeps) {
-      const found = this._entries.some(e => e.sequence === dep);
-      if (!found && dep > 0) return false;
+      if (dep > 0 && !this._deliveredSeqs.has(dep)) return false;
     }
     return true;
   }
