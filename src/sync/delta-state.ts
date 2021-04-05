@@ -25,6 +25,7 @@ export class DeltaStateManager {
   private _clock: VectorClock;
   private _maxBufferSize: number;
   private _totalProcessed: number;
+  private _bufferSizeBytes: number;
 
   constructor(nodeId: NodeId, maxBufferSize = 10000) {
     this._nodeId = nodeId;
@@ -34,6 +35,7 @@ export class DeltaStateManager {
     this._clock = new VectorClock(nodeId);
     this._maxBufferSize = maxBufferSize;
     this._totalProcessed = 0;
+    this._bufferSizeBytes = 0;
   }
 
   get nodeId(): NodeId {
@@ -47,13 +49,18 @@ export class DeltaStateManager {
   recordDelta(delta: CRDTState): number {
     this._sequence++;
     this._clock.increment();
+    const entryBytes = JSON.stringify(delta).length + 32;
     this._buffer.push({
       delta,
       seq: this._sequence,
       timestamp: Date.now(),
     });
+    this._bufferSizeBytes += entryBytes;
     if (this._buffer.length > this._maxBufferSize) {
-      this._buffer = this._buffer.slice(-this._maxBufferSize);
+      const removed = this._buffer.splice(0, this._buffer.length - this._maxBufferSize);
+      for (const r of removed) {
+        this._bufferSizeBytes -= (JSON.stringify(r.delta).length + 32);
+      }
     }
     this._totalProcessed++;
     return this._sequence;
@@ -102,7 +109,14 @@ export class DeltaStateManager {
 
   pendingCountFor(peer: NodeId): number {
     const lastAck = this._peerAcks.get(peer) ?? 0;
-    return this._buffer.filter(entry => entry.seq > lastAck).length;
+    if (this._buffer.length === 0) return 0;
+    let lo = 0, hi = this._buffer.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this._buffer[mid].seq > lastAck) hi = mid;
+      else lo = mid + 1;
+    }
+    return this._buffer.length - lo;
   }
 
   isFullySynced(peer: NodeId): boolean {
@@ -118,23 +132,42 @@ export class DeltaStateManager {
   }
 
   stats(): DeltaBufferStats {
-    const minAck = this._peerAcks.size > 0
-      ? Math.min(...this._peerAcks.values())
-      : 0;
-    const pending = this._buffer.filter(e => e.seq > minAck).length;
+    let minAck = 0;
+    if (this._peerAcks.size > 0) {
+      minAck = Infinity;
+      for (const ack of this._peerAcks.values()) {
+        if (ack < minAck) minAck = ack;
+      }
+    }
+    let pending = 0;
+    for (let i = this._buffer.length - 1; i >= 0; i--) {
+      if (this._buffer[i].seq > minAck) pending++;
+      else break;
+    }
     return {
       totalDeltas: this._totalProcessed,
       pendingDeltas: pending,
       acknowledgedDeltas: this._totalProcessed - this._buffer.length,
-      bufferSizeBytes: JSON.stringify(this._buffer).length,
+      bufferSizeBytes: this._bufferSizeBytes,
     };
   }
 
   gc(): number {
     if (this._peerAcks.size === 0) return 0;
-    const minAck = Math.min(...this._peerAcks.values());
+    let minAck = Infinity;
+    for (const ack of this._peerAcks.values()) {
+      if (ack < minAck) minAck = ack;
+    }
     const before = this._buffer.length;
-    this._buffer = this._buffer.filter(entry => entry.seq > minAck);
+    const kept: typeof this._buffer = [];
+    for (const entry of this._buffer) {
+      if (entry.seq > minAck) {
+        kept.push(entry);
+      } else {
+        this._bufferSizeBytes -= (JSON.stringify(entry.delta).length + 32);
+      }
+    }
+    this._buffer = kept;
     return before - this._buffer.length;
   }
 
@@ -147,5 +180,6 @@ export class DeltaStateManager {
     this._sequence = 0;
     this._peerAcks.clear();
     this._totalProcessed = 0;
+    this._bufferSizeBytes = 0;
   }
 }
