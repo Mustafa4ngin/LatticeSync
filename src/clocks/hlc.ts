@@ -16,6 +16,8 @@ export class HybridLogicalClock {
   private _lastSent: HLCTimestamp | null;
   private _eventCount: number;
   private _driftHistory: number[];
+  private _driftHistoryHead: number;
+  private _driftHistoryCount: number;
   private _maxDriftHistorySize: number;
 
   constructor(
@@ -34,7 +36,9 @@ export class HybridLogicalClock {
     this._logical = 0;
     this._lastSent = null;
     this._eventCount = 0;
-    this._driftHistory = [];
+    this._driftHistory = new Array(this._maxDriftHistorySize);
+    this._driftHistoryHead = 0;
+    this._driftHistoryCount = 0;
   }
 
   get nodeId(): NodeId {
@@ -67,9 +71,10 @@ export class HybridLogicalClock {
     const physicalNow = this._physicalClockFn();
     const drift = Math.abs(remote.wallClock - physicalNow);
 
-    this._driftHistory.push(drift);
-    if (this._driftHistory.length > this._maxDriftHistorySize) {
-      this._driftHistory.shift();
+    this._driftHistory[this._driftHistoryHead] = drift;
+    this._driftHistoryHead = (this._driftHistoryHead + 1) % this._maxDriftHistorySize;
+    if (this._driftHistoryCount < this._maxDriftHistorySize) {
+      this._driftHistoryCount++;
     }
 
     if (drift > this._maxDrift) {
@@ -110,14 +115,21 @@ export class HybridLogicalClock {
   }
 
   averageDrift(): number {
-    if (this._driftHistory.length === 0) return 0;
-    const sum = this._driftHistory.reduce((a, b) => a + b, 0);
-    return sum / this._driftHistory.length;
+    if (this._driftHistoryCount === 0) return 0;
+    let sum = 0;
+    for (let i = 0; i < this._driftHistoryCount; i++) {
+      sum += this._driftHistory[i];
+    }
+    return sum / this._driftHistoryCount;
   }
 
   maxObservedDrift(): number {
-    if (this._driftHistory.length === 0) return 0;
-    return Math.max(...this._driftHistory);
+    if (this._driftHistoryCount === 0) return 0;
+    let max = this._driftHistory[0];
+    for (let i = 1; i < this._driftHistoryCount; i++) {
+      if (this._driftHistory[i] > max) max = this._driftHistory[i];
+    }
+    return max;
   }
 
   static compare(a: HLCTimestamp, b: HLCTimestamp): number {

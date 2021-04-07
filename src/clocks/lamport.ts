@@ -95,7 +95,7 @@ export class LamportClock {
   private _recordHistory(event: string): void {
     this._history.push({ event, counter: this._counter, wallTime: Date.now() });
     if (this._history.length > this._maxHistorySize) {
-      this._history = this._history.slice(-this._maxHistorySize);
+      this._history.splice(0, this._history.length - this._maxHistorySize);
     }
   }
 }
