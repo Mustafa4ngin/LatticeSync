@@ -20,6 +20,7 @@ export class ORSet<T = string> {
   private _tombstones: Set<string>;
   private _clock: VectorClock;
   private _tagCounter: number;
+  private _valueIndex: Map<string, Set<string>>;
 
   constructor(nodeId: NodeId) {
     this._nodeId = nodeId;
@@ -27,6 +28,7 @@ export class ORSet<T = string> {
     this._tombstones = new Set();
     this._clock = new VectorClock(nodeId);
     this._tagCounter = 0;
+    this._valueIndex = new Map();
   }
 
   get nodeId(): NodeId {
@@ -34,11 +36,7 @@ export class ORSet<T = string> {
   }
 
   get size(): number {
-    const values = new Set<T>();
-    for (const entry of this._entries.values()) {
-      values.add(entry.value);
-    }
-    return values.size;
+    return this._valueIndex.size;
   }
 
   private _generateTag(): string {
@@ -48,50 +46,49 @@ export class ORSet<T = string> {
 
   add(value: T): string {
     const tag = this._generateTag();
+    const vk = this._valueKey(value);
     this._entries.set(tag, { value, tag, addedBy: this._nodeId });
+    if (!this._valueIndex.has(vk)) this._valueIndex.set(vk, new Set());
+    this._valueIndex.get(vk)!.add(tag);
     this._clock.increment();
     return tag;
   }
 
   remove(value: T): number {
-    const tagsToRemove: string[] = [];
-    for (const [tag, entry] of this._entries) {
-      if (this._valueEquals(entry.value, value)) {
-        tagsToRemove.push(tag);
-      }
-    }
-    for (const tag of tagsToRemove) {
+    const vk = this._valueKey(value);
+    const tagSet = this._valueIndex.get(vk);
+    if (!tagSet || tagSet.size === 0) return 0;
+    const count = tagSet.size;
+    for (const tag of tagSet) {
       this._entries.delete(tag);
       this._tombstones.add(tag);
     }
-    if (tagsToRemove.length > 0) {
-      this._clock.increment();
-    }
-    return tagsToRemove.length;
+    this._valueIndex.delete(vk);
+    this._clock.increment();
+    return count;
   }
 
   has(value: T): boolean {
-    for (const entry of this._entries.values()) {
-      if (this._valueEquals(entry.value, value)) return true;
-    }
-    return false;
+    const vk = this._valueKey(value);
+    const tagSet = this._valueIndex.get(vk);
+    return !!tagSet && tagSet.size > 0;
   }
 
   elements(): T[] {
-    const unique = new Map<string, T>();
-    for (const entry of this._entries.values()) {
-      const key = this._valueKey(entry.value);
-      unique.set(key, entry.value);
+    const result: T[] = [];
+    for (const [vk, tagSet] of this._valueIndex) {
+      if (tagSet.size > 0) {
+        const firstTag = tagSet.values().next().value!;
+        result.push(this._entries.get(firstTag)!.value);
+      }
     }
-    return [...unique.values()];
+    return result;
   }
 
   tags(value: T): string[] {
-    const result: string[] = [];
-    for (const [tag, entry] of this._entries) {
-      if (this._valueEquals(entry.value, value)) result.push(tag);
-    }
-    return result;
+    const vk = this._valueKey(value);
+    const tagSet = this._valueIndex.get(vk);
+    return tagSet ? [...tagSet] : [];
   }
 
   tagCount(): number {
@@ -105,7 +102,16 @@ export class ORSet<T = string> {
   merge(remote: ORSetState<T>): void {
     for (const tombstone of remote.tombstones) {
       this._tombstones.add(tombstone);
-      this._entries.delete(tombstone);
+      const existing = this._entries.get(tombstone);
+      if (existing) {
+        this._entries.delete(tombstone);
+        const vk = this._valueKey(existing.value);
+        const tagSet = this._valueIndex.get(vk);
+        if (tagSet) {
+          tagSet.delete(tombstone);
+          if (tagSet.size === 0) this._valueIndex.delete(vk);
+        }
+      }
     }
     for (const entry of remote.entries) {
       if (!this._tombstones.has(entry.tag)) {
@@ -114,6 +120,9 @@ export class ORSet<T = string> {
           tag: entry.tag,
           addedBy: entry.addedBy,
         });
+        const vk = this._valueKey(entry.value);
+        if (!this._valueIndex.has(vk)) this._valueIndex.set(vk, new Set());
+        this._valueIndex.get(vk)!.add(entry.tag);
       }
     }
     const remoteClock = VectorClock.fromState(this._nodeId, {
@@ -180,6 +189,10 @@ export class ORSet<T = string> {
     cloned._tombstones = new Set(this._tombstones);
     cloned._clock = this._clock.clone();
     cloned._tagCounter = this._tagCounter;
+    cloned._valueIndex = new Map();
+    for (const [vk, tags] of this._valueIndex) {
+      cloned._valueIndex.set(vk, new Set(tags));
+    }
     return cloned;
   }
 

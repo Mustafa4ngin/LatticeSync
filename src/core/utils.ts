@@ -1,5 +1,5 @@
 export function deepClone<T>(obj: T): T {
-  return JSON.parse(JSON.stringify(obj));
+  return structuredClone(obj);
 }
 
 export function mapToObject<V>(map: Map<string, V>): Record<string, V> {
