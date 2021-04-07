@@ -72,26 +72,28 @@ export class MVRegister<T = unknown> {
     }));
 
     const allEntries = [...this._values, ...remoteEntries];
-    const survivors: Array<{ value: T; clock: VectorClock }> = [];
+    const dominated = new Uint8Array(allEntries.length);
 
     for (let i = 0; i < allEntries.length; i++) {
-      let dominated = false;
-      for (let j = 0; j < allEntries.length; j++) {
-        if (i === j) continue;
-        if (allEntries[j].clock.descends(allEntries[i].clock)) {
-          dominated = true;
+      if (dominated[i]) continue;
+      for (let j = i + 1; j < allEntries.length; j++) {
+        if (dominated[j]) continue;
+        const cmp = allEntries[i].clock.compare(allEntries[j].clock);
+        if (cmp === CausalOrder.After) {
+          dominated[j] = 1;
+        } else if (cmp === CausalOrder.Before) {
+          dominated[i] = 1;
           break;
-        }
-      }
-      if (!dominated) {
-        const isDup = survivors.some(s => s.clock.isEqual(allEntries[i].clock));
-        if (!isDup) {
-          survivors.push(allEntries[i]);
+        } else if (cmp === CausalOrder.Equal) {
+          dominated[j] = 1;
         }
       }
     }
 
-    this._values = survivors;
+    this._values = [];
+    for (let i = 0; i < allEntries.length; i++) {
+      if (!dominated[i]) this._values.push(allEntries[i]);
+    }
     for (const entry of remoteEntries) {
       this._clock.mergeInPlace(entry.clock);
     }
