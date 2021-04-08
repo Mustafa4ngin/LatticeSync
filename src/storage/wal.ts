@@ -28,6 +28,9 @@ export class WriteAheadLog {
   private _dirty: boolean;
   private _checkpointLsn: number;
   private _totalBytesWritten: number;
+  private _lsnIndex: Map<number, WALEntry>;
+  private _keyIndex: Map<string, WALEntry[]>;
+  private _typeIndex: Map<string, WALEntry[]>;
 
   constructor(nodeId: NodeId, config?: Partial<WALConfig>) {
     this._nodeId = nodeId;
@@ -37,6 +40,9 @@ export class WriteAheadLog {
     this._checkpointLsn = 0;
     this._dirty = false;
     this._totalBytesWritten = 0;
+    this._lsnIndex = new Map();
+    this._keyIndex = new Map();
+    this._typeIndex = new Map();
     this._config = {
       maxEntries: config?.maxEntries ?? 100000,
       flushThreshold: config?.flushThreshold ?? 100,
@@ -91,9 +97,19 @@ export class WriteAheadLog {
     this._entries.push(entry);
     this._dirty = true;
     this._totalBytesWritten += serialized.length;
+    this._lsnIndex.set(entry.lsn, entry);
+    if (entry.key) {
+      if (!this._keyIndex.has(entry.key)) this._keyIndex.set(entry.key, []);
+      this._keyIndex.get(entry.key)!.push(entry);
+    }
+    if (!this._typeIndex.has(entry.crdtType)) this._typeIndex.set(entry.crdtType, []);
+    this._typeIndex.get(entry.crdtType)!.push(entry);
 
     if (this._entries.length > this._config.maxEntries) {
-      this._entries = this._entries.slice(-this._config.maxEntries);
+      const removed = this._entries.splice(0, this._entries.length - this._config.maxEntries);
+      for (const r of removed) {
+        this._lsnIndex.delete(r.lsn);
+      }
     }
 
     return entry;
@@ -116,19 +132,26 @@ export class WriteAheadLog {
   }
 
   entriesSince(lsn: number): WALEntry[] {
-    return this._entries.filter(e => e.lsn > lsn);
+    if (this._entries.length === 0) return [];
+    let lo = 0, hi = this._entries.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this._entries[mid].lsn > lsn) hi = mid;
+      else lo = mid + 1;
+    }
+    return this._entries.slice(lo);
   }
 
   entriesForKey(key: string): WALEntry[] {
-    return this._entries.filter(e => e.key === key);
+    return this._keyIndex.get(key) ?? [];
   }
 
   entriesForType(crdtType: string): WALEntry[] {
-    return this._entries.filter(e => e.crdtType === crdtType);
+    return this._typeIndex.get(crdtType) ?? [];
   }
 
   getEntry(lsn: number): WALEntry | undefined {
-    return this._entries.find(e => e.lsn === lsn);
+    return this._lsnIndex.get(lsn);
   }
 
   replay(fromLsn: number, handler: (entry: WALEntry) => void): number {
@@ -160,7 +183,14 @@ export class WriteAheadLog {
   }
 
   pendingFlushCount(): number {
-    return this._entries.filter(e => e.lsn > this._flushedLsn).length;
+    if (this._entries.length === 0) return 0;
+    let lo = 0, hi = this._entries.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this._entries[mid].lsn > this._flushedLsn) hi = mid;
+      else lo = mid + 1;
+    }
+    return this._entries.length - lo;
   }
 
   lastEntry(): WALEntry | undefined {
@@ -173,6 +203,9 @@ export class WriteAheadLog {
     this._flushedLsn = 0;
     this._checkpointLsn = 0;
     this._dirty = false;
+    this._lsnIndex.clear();
+    this._keyIndex.clear();
+    this._typeIndex.clear();
   }
 
   serialize(): string {

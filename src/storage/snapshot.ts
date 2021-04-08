@@ -156,16 +156,13 @@ export class SnapshotManager {
   }
 
   private _enforceLimit(): void {
-    while (this._snapshots.size > this._maxSnapshots) {
-      let oldest: string | undefined;
-      let oldestTs = Infinity;
-      for (const [id, snap] of this._snapshots) {
-        if (snap.metadata.timestamp < oldestTs) {
-          oldestTs = snap.metadata.timestamp;
-          oldest = id;
-        }
-      }
-      if (oldest) this.delete(oldest);
+    if (this._snapshots.size <= this._maxSnapshots) return;
+    const sorted = [...this._snapshots.entries()].sort(
+      (a, b) => a[1].metadata.timestamp - b[1].metadata.timestamp
+    );
+    const toRemove = sorted.length - this._maxSnapshots;
+    for (let i = 0; i < toRemove; i++) {
+      this.delete(sorted[i][0]);
     }
   }
 
