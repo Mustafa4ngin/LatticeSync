@@ -151,7 +151,7 @@ export class BoundedCounter {
       upperBound: this._upperBound,
       lowerBound: this._lowerBound,
       quota,
-      transferLog: [...this._transferLog],
+      transferLog: this._transferLog.slice(),
     };
   }
 

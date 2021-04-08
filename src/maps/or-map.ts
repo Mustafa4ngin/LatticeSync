@@ -168,15 +168,17 @@ export class ORMap<V = unknown> {
   state(): ORMapState<V> {
     const entries: ORMapState<V>['entries'] = {};
     for (const [key, tags] of this._entries) {
-      entries[key] = [...tags.values()].map(e => ({
-        value: e.value,
-        tag: e.tag,
-        addedBy: e.addedBy,
-      }));
+      const arr: Array<{ value: V; tag: string; addedBy: string }> = [];
+      for (const e of tags.values()) {
+        arr.push({ value: e.value, tag: e.tag, addedBy: e.addedBy });
+      }
+      entries[key] = arr;
     }
     const tombstones: Record<string, string[]> = {};
     for (const [key, tagSet] of this._tombstones) {
-      tombstones[key] = [...tagSet];
+      const arr: string[] = [];
+      for (const t of tagSet) arr.push(t);
+      tombstones[key] = arr;
     }
     return {
       type: 'or-map',

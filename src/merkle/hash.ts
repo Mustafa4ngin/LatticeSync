@@ -28,9 +28,18 @@ export function hashPair(a: string, b: string): string {
   return hashToHex(fnv1a32(combined));
 }
 
+const _hashCache = new WeakMap<object, string>();
+
 export function hashData(data: unknown): string {
-  const serialized = typeof data === 'string' ? data : JSON.stringify(data);
-  return hashToHex(fnv1a32(serialized));
+  if (typeof data === 'string') return hashToHex(fnv1a32(data));
+  if (typeof data === 'object' && data !== null) {
+    const cached = _hashCache.get(data);
+    if (cached !== undefined) return cached;
+    const hash = hashToHex(fnv1a32(JSON.stringify(data)));
+    _hashCache.set(data, hash);
+    return hash;
+  }
+  return hashToHex(fnv1a32(JSON.stringify(data)));
 }
 
 export function combineHashes(hashes: string[]): string {

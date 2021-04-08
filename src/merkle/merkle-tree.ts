@@ -87,9 +87,42 @@ export class MerkleTree {
   }
 
   addLeaf(data: string): void {
-    const allData = this._leaves.map(l => l.data!);
-    allData.push(data);
-    this.build(allData);
+    const newLeaf: MerkleNode = {
+      hash: hashData(data),
+      left: null,
+      right: null,
+      data,
+      index: this._leaves.length,
+      level: 0,
+    };
+    this._leaves.push(newLeaf);
+    this._rebuildFromLeaves();
+  }
+
+  private _rebuildFromLeaves(): void {
+    let currentLevel = [...this._leaves];
+    this._levels = [currentLevel];
+    let levelNum = 1;
+    while (currentLevel.length > 1) {
+      const nextLevel: MerkleNode[] = [];
+      for (let i = 0; i < currentLevel.length; i += 2) {
+        const left = currentLevel[i];
+        const right = i + 1 < currentLevel.length ? currentLevel[i + 1] : left;
+        const parentHash = hashPair(left.hash, right.hash);
+        nextLevel.push({
+          hash: parentHash,
+          left,
+          right: i + 1 < currentLevel.length ? right : null,
+          data: null,
+          index: Math.floor(i / 2),
+          level: levelNum,
+        });
+      }
+      this._levels.push(nextLevel);
+      currentLevel = nextLevel;
+      levelNum++;
+    }
+    this._root = currentLevel[0] ?? null;
   }
 
   getLeaf(index: number): MerkleNode | undefined {

@@ -37,7 +37,9 @@ export class AntiEntropyProtocol {
   private _deltaManager: DeltaStateManager;
   private _config: AntiEntropyConfig;
   private _rounds: SyncRound[];
+  private _roundIndex: Map<number, SyncRound>;
   private _roundCounter: number;
+  private _maxRounds: number;
   private _clock: VectorClock;
   private _bloomFilter: Uint8Array;
   private _bloomHashCount: number;
@@ -55,7 +57,9 @@ export class AntiEntropyProtocol {
     };
     this._peers = new Map();
     this._rounds = [];
+    this._roundIndex = new Map();
     this._roundCounter = 0;
+    this._maxRounds = 1000;
     this._clock = new VectorClock(nodeId);
     this._bloomFilter = new Uint8Array(this._config.bloomFilterSize);
     this._bloomHashCount = 3;
@@ -121,6 +125,11 @@ export class AntiEntropyProtocol {
     };
 
     this._rounds.push(round);
+    this._roundIndex.set(round.roundId, round);
+    if (this._rounds.length > this._maxRounds) {
+      const removed = this._rounds.splice(0, this._rounds.length - this._maxRounds);
+      for (const r of removed) this._roundIndex.delete(r.roundId);
+    }
     return round;
   }
 
@@ -129,7 +138,7 @@ export class AntiEntropyProtocol {
   }
 
   completeSyncRound(roundId: number, success: boolean): void {
-    const round = this._rounds.find(r => r.roundId === roundId);
+    const round = this._roundIndex.get(roundId);
     if (!round) return;
 
     round.endTime = Date.now();
