@@ -157,9 +157,9 @@ export interface SyncMessage {
 
 export function generateId(): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let result = '';
+  const arr = new Array(16);
   for (let i = 0; i < 16; i++) {
-    result += chars[Math.floor(Math.random() * chars.length)];
+    arr[i] = chars[Math.floor(Math.random() * chars.length)];
   }
-  return result;
+  return arr.join('');
 }

@@ -62,12 +62,15 @@ export class VectorClock {
   compare(other: VectorClock): CausalOrder {
     let aGreater = false;
     let bGreater = false;
-    const allNodes = new Set([...this._entries.keys(), ...other._entries.keys()]);
-    for (const node of allNodes) {
-      const a = this.get(node);
+    for (const [node, a] of this._entries) {
       const b = other.get(node);
       if (a > b) aGreater = true;
-      if (b > a) bGreater = true;
+      else if (b > a) bGreater = true;
+      if (aGreater && bGreater) return CausalOrder.Concurrent;
+    }
+    for (const [node, b] of other._entries) {
+      if (this._entries.has(node)) continue;
+      if (b > 0) bGreater = true;
       if (aGreater && bGreater) return CausalOrder.Concurrent;
     }
     if (!aGreater && !bGreater) return CausalOrder.Equal;

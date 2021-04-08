@@ -67,7 +67,15 @@ export class VersionVector {
   }
 
   descends(other: VersionVector): boolean {
-    return this.dominates(other) && !this.equals(other);
+    let hasStrictlyGreater = false;
+    const allNodes = new Set([...this.entries.keys(), ...other.entries.keys()]);
+    for (const node of allNodes) {
+      const a = this.get(node);
+      const b = other.get(node);
+      if (a < b) return false;
+      if (a > b) hasStrictlyGreater = true;
+    }
+    return hasStrictlyGreater;
   }
 
   toMap(): Map<NodeId, number> {

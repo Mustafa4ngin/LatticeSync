@@ -22,11 +22,13 @@ export class LWWMap<V = unknown> {
   private _nodeId: NodeId;
   private _entries: Map<string, LWWMapEntry<V>>;
   private _clock: HybridLogicalClock;
+  private _activeCount: number;
 
   constructor(nodeId: NodeId, options?: { physicalClock?: () => number }) {
     this._nodeId = nodeId;
     this._entries = new Map();
     this._clock = new HybridLogicalClock(nodeId, { physicalClock: options?.physicalClock });
+    this._activeCount = 0;
   }
 
   get nodeId(): NodeId {
@@ -34,23 +36,21 @@ export class LWWMap<V = unknown> {
   }
 
   get size(): number {
-    let count = 0;
-    for (const entry of this._entries.values()) {
-      if (!entry.removed) count++;
-    }
-    return count;
+    return this._activeCount;
   }
 
   set(key: string, value: V): HLCTimestamp {
     const ts = this._clock.now();
     const existing = this._entries.get(key);
     if (!existing || HybridLogicalClock.compare(ts, existing.timestamp) > 0) {
+      const wasActive = existing ? !existing.removed : false;
       this._entries.set(key, {
         value,
         timestamp: ts,
         removed: false,
         removeTimestamp: existing?.removeTimestamp ?? null,
       });
+      if (!wasActive) this._activeCount++;
     }
     return ts;
   }
@@ -75,6 +75,7 @@ export class LWWMap<V = unknown> {
       removed: true,
       removeTimestamp: ts,
     });
+    this._activeCount--;
     return true;
   }
 
@@ -132,6 +133,15 @@ export class LWWMap<V = unknown> {
         removeTimestamp: mergedRemoveTs,
       });
     }
+    this._recomputeActiveCount();
+  }
+
+  private _recomputeActiveCount(): void {
+    let count = 0;
+    for (const entry of this._entries.values()) {
+      if (!entry.removed) count++;
+    }
+    this._activeCount = count;
   }
 
   state(): LWWMapState<V> {
@@ -164,16 +174,17 @@ export class LWWMap<V = unknown> {
     return removed;
   }
 
-  totalEntries(): number {
-    return this._entries.size;
-  }
-
   clone(): LWWMap<V> {
     const cloned = new LWWMap<V>(this._nodeId);
     for (const [key, entry] of this._entries) {
       cloned._entries.set(key, { ...entry });
     }
+    cloned._activeCount = this._activeCount;
     return cloned;
+  }
+
+  totalEntries(): number {
+    return this._entries.size;
   }
 
   serialize(): string {

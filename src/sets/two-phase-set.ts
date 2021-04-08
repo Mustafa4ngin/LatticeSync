@@ -12,11 +12,13 @@ export class TwoPhaseSet<T = string> {
   private _nodeId: NodeId;
   private _added: GSet<T>;
   private _removed: GSet<T>;
+  private _activeCount: number;
 
   constructor(nodeId: NodeId) {
     this._nodeId = nodeId;
     this._added = new GSet(nodeId);
     this._removed = new GSet(nodeId);
+    this._activeCount = 0;
   }
 
   get nodeId(): NodeId {
@@ -24,18 +26,16 @@ export class TwoPhaseSet<T = string> {
   }
 
   get size(): number {
-    let count = 0;
-    for (const elem of this._added.elements()) {
-      if (!this._removed.has(elem)) count++;
-    }
-    return count;
+    return this._activeCount;
   }
 
   add(element: T): boolean {
     if (this._removed.has(element)) {
       throw new InvalidOperationError('add', 'Element has been removed and cannot be re-added in a 2P-Set');
     }
-    return this._added.add(element);
+    const added = this._added.add(element);
+    if (added) this._activeCount++;
+    return added;
   }
 
   remove(element: T): boolean {
@@ -44,6 +44,7 @@ export class TwoPhaseSet<T = string> {
     }
     if (this._removed.has(element)) return false;
     this._removed.add(element);
+    this._activeCount--;
     return true;
   }
 
@@ -52,7 +53,11 @@ export class TwoPhaseSet<T = string> {
   }
 
   elements(): T[] {
-    return this._added.elements().filter(e => !this._removed.has(e));
+    const result: T[] = [];
+    for (const elem of this._added.elements()) {
+      if (!this._removed.has(elem)) result.push(elem);
+    }
+    return result;
   }
 
   wasRemoved(element: T): boolean {
@@ -70,6 +75,15 @@ export class TwoPhaseSet<T = string> {
   merge(remote: TwoPhaseSetState<T>): void {
     this._added.merge(remote.added);
     this._removed.merge(remote.removed);
+    this._recomputeActiveCount();
+  }
+
+  private _recomputeActiveCount(): void {
+    let count = 0;
+    for (const elem of this._added.elements()) {
+      if (!this._removed.has(elem)) count++;
+    }
+    this._activeCount = count;
   }
 
   state(): TwoPhaseSetState<T> {
@@ -92,6 +106,7 @@ export class TwoPhaseSet<T = string> {
     const cloned = new TwoPhaseSet<T>(this._nodeId);
     cloned._added = this._added.clone();
     cloned._removed = this._removed.clone();
+    cloned._activeCount = this._activeCount;
     return cloned;
   }
 
