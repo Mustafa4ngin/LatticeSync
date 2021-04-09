@@ -181,19 +181,21 @@ export class CompactionManager {
 
   private _recomputeGlobalStableCut(): void {
     if (this._stableVersions.size === 0) return;
-    const versions = [...this._stableVersions.values()];
-    const allNodes = new Set<NodeId>();
-    for (const v of versions) {
-      for (const node of v.nodes()) allNodes.add(node);
-    }
-
     const cut = new Map<NodeId, number>();
-    for (const node of allNodes) {
-      let min = Infinity;
-      for (const v of versions) {
-        min = Math.min(min, v.get(node));
+    let first = true;
+    for (const v of this._stableVersions.values()) {
+      if (first) {
+        for (const node of v.nodes()) cut.set(node, v.get(node));
+        first = false;
+      } else {
+        for (const [node, val] of cut) {
+          const other = v.get(node);
+          if (other < val) cut.set(node, other);
+        }
+        for (const node of v.nodes()) {
+          if (!cut.has(node)) cut.set(node, 0);
+        }
       }
-      cut.set(node, min);
     }
     this._globalStableCut = new VectorClock(this._nodeId, cut);
   }

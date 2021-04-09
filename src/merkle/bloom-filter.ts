@@ -22,17 +22,15 @@ export class BloomFilter {
   }
 
   add(item: string): void {
-    const hashes = this._hashes(item);
-    for (const h of hashes) {
-      this._bits[h % this._size] = 1;
+    for (let i = 0; i < this._hashCount; i++) {
+      this._bits[fnv1a32(`${i}:${item}`) % this._size] = 1;
     }
     this._insertCount++;
   }
 
   mayContain(item: string): boolean {
-    const hashes = this._hashes(item);
-    for (const h of hashes) {
-      if (this._bits[h % this._size] === 0) return false;
+    for (let i = 0; i < this._hashCount; i++) {
+      if (this._bits[fnv1a32(`${i}:${item}`) % this._size] === 0) return false;
     }
     return true;
   }

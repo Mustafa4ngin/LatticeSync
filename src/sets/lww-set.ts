@@ -22,12 +22,14 @@ export class LWWSet<T = string> {
   private _entries: Map<string, LWWSetEntry<T>>;
   private _clock: HybridLogicalClock;
   private _bias: 'add' | 'remove';
+  private _keyCache: WeakMap<object, string>;
 
   constructor(nodeId: NodeId, options?: { bias?: 'add' | 'remove'; physicalClock?: () => number }) {
     this._nodeId = nodeId;
     this._entries = new Map();
     this._clock = new HybridLogicalClock(nodeId, { physicalClock: options?.physicalClock });
     this._bias = options?.bias ?? 'add';
+    this._keyCache = new WeakMap();
   }
 
   get nodeId(): NodeId {
@@ -174,7 +176,13 @@ export class LWWSet<T = string> {
   }
 
   private _valueKey(value: T): string {
-    if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'object' && value !== null) {
+      const cached = this._keyCache.get(value as object);
+      if (cached !== undefined) return cached;
+      const key = JSON.stringify(value);
+      this._keyCache.set(value as object, key);
+      return key;
+    }
     return String(value);
   }
 }
