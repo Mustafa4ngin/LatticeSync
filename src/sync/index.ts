@@ -4,3 +4,4 @@ export { AntiEntropyProtocol, AntiEntropyConfig, PeerState, SyncRound, SyncStatu
 export { PeerRegistry, PeerInfo } from './peer-registry';
 export { TokenBucketRateLimiter, RetryBackoff, RateLimiterConfig, RateLimiterStats, BackoffStrategy } from './rate-limiter';
 export { SyncScheduler, SyncSchedulerConfig, SyncTask, SyncPriority, SchedulerStats } from './sync-scheduler';
+export { NetworkSimulator, NetworkConfig, NetworkMessage, NetworkStats } from './network-simulator';
