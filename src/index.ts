@@ -8,3 +8,4 @@ export * from './sync';
 export * from './storage';
 export * from './merkle';
 export * from './flags';
+export * from './sequences';
