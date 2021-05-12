@@ -252,7 +252,7 @@ export class RGA<T = string> {
       let pos = 0;
       for (pos = 0; pos < this._order.length; pos++) {
         const existing = this._nodes.get(this._order[pos])!;
-        if (!existing.parent && this._compareNodes(node, existing) > 0) {
+        if (!existing.parent && this._compareNodes(node, existing) < 0) {
           continue;
         }
         break;
@@ -268,7 +268,7 @@ export class RGA<T = string> {
       const existing = this._nodes.get(this._order[pos])!;
       const existingParentKey = existing.parent ? this._nodeKey(existing.parent) : null;
       if (existingParentKey === parentKey) {
-        if (this._compareNodes(node, existing) > 0) {
+        if (this._compareNodes(node, existing) < 0) {
           pos++;
           continue;
         }
