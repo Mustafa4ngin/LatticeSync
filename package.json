@@ -1,9 +1,15 @@
 {
   "name": "lattice-sync",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "A conflict-free replicated data types (CRDT) engine with vector clocks, merkle-DAG history, and delta-state synchronization",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=18.0.0" },
+  "repository": { "type": "git", "url": "https://github.com/Mustafa4ngin/LatticeSync.git" },
+  "homepage": "https://github.com/Mustafa4ngin/LatticeSync#readme",
+  "bugs": { "url": "https://github.com/Mustafa4ngin/LatticeSync/issues" },
   "scripts": {
     "build": "tsc",
     "test": "jest --forceExit",
