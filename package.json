@@ -15,7 +15,8 @@
     "test": "jest --forceExit",
     "test:coverage": "jest --coverage --forceExit",
     "lint": "tsc --noEmit",
-    "bench": "npx ts-node benchmarks/crdt-bench.ts"
+    "bench": "npx ts-node benchmarks/crdt-bench.ts",
+    "prepublishOnly": "npm run lint && npm test && npm run build"
   },
   "keywords": [
     "crdt",
