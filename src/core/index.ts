@@ -5,3 +5,4 @@ export * from './config';
 export * from './utils';
 export * from './observable';
 export * from './crdt-registry';
+export * from './state-vector';

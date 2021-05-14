@@ -9,3 +9,4 @@ export * from './storage';
 export * from './merkle';
 export * from './flags';
 export * from './sequences';
+export * from './encoding';
