@@ -6,3 +6,4 @@ export { TokenBucketRateLimiter, RetryBackoff, RateLimiterConfig, RateLimiterSta
 export { SyncScheduler, SyncSchedulerConfig, SyncTask, SyncPriority, SchedulerStats } from './sync-scheduler';
 export { NetworkSimulator, NetworkConfig, NetworkMessage, NetworkStats } from './network-simulator';
 export { Replicator, ReplicaEntry, ReplicationStats } from './replicator';
+export { TopologyManager, TopologyNode, TopologyType } from './topology';
