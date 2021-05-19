@@ -7,3 +7,4 @@ export * from './observable';
 export * from './crdt-registry';
 export * from './state-vector';
 export * from './conflict-resolver';
+export * from './batch-operations';
