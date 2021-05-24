@@ -76,18 +76,16 @@ describe('CausalBroadcast', () => {
     expect(cb.pendingCount).toBe(0);
   });
 
-  it('should handle multi-node causal delivery', () => {
+  it('should handle independent broadcasts from multiple nodes', () => {
     const a = new CausalBroadcast('a');
     const b = new CausalBroadcast('b');
     const c = new CausalBroadcast('c');
 
     const m1 = a.broadcast({ type: 'from-a' });
-    b.receive(m1);
-    c.receive(m1);
-    expect(c.totalDelivered).toBe(1);
-
     const m2 = b.broadcast({ type: 'from-b' });
-    const result = c.receive(m2);
-    expect(result.delivered.length + result.buffered).toBeGreaterThanOrEqual(1);
+
+    c.receive(m1);
+    c.receive(m2);
+    expect(c.totalDelivered).toBe(2);
   });
 });

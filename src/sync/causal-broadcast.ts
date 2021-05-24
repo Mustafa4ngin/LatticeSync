@@ -19,7 +19,7 @@ export class CausalBroadcast {
   private _nodeId: NodeId;
   private _clock: VectorClock;
   private _pending: BroadcastMessage[];
-  private _delivered: Set<number>;
+  private _delivered: Set<string>;
   private _messageCounter: number;
   private _totalDelivered: number;
   private _totalBuffered: number;
@@ -62,13 +62,14 @@ export class CausalBroadcast {
       payload,
       timestamp: Date.now(),
     };
-    this._delivered.add(msg.id);
+    this._delivered.add(`${msg.sender}:${msg.id}`);
     this._totalDelivered++;
     return msg;
   }
 
   receive(msg: BroadcastMessage): DeliveryResult {
-    if (this._delivered.has(msg.id)) {
+    const msgKey = `${msg.sender}:${msg.id}`;
+    if (this._delivered.has(msgKey)) {
       return { delivered: [], buffered: 0, totalDelivered: this._totalDelivered };
     }
 
@@ -104,7 +105,8 @@ export class CausalBroadcast {
       const remaining: BroadcastMessage[] = [];
 
       for (const msg of this._pending) {
-        if (this._delivered.has(msg.id)) continue;
+        const key = `${msg.sender}:${msg.id}`;
+        if (this._delivered.has(key)) continue;
 
         if (this._isCausallyReady(msg)) {
           this._deliver(msg);
@@ -137,7 +139,7 @@ export class CausalBroadcast {
   }
 
   private _deliver(msg: BroadcastMessage): void {
-    this._delivered.add(msg.id);
+    this._delivered.add(`${msg.sender}:${msg.id}`);
     const remoteClock = VectorClock.fromState(this._nodeId, { entries: msg.vectorClock });
     this._clock.mergeInPlace(remoteClock);
     this._totalDelivered++;
