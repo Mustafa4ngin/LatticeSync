@@ -7,3 +7,4 @@ export { SyncScheduler, SyncSchedulerConfig, SyncTask, SyncPriority, SchedulerSt
 export { NetworkSimulator, NetworkConfig, NetworkMessage, NetworkStats } from './network-simulator';
 export { Replicator, ReplicaEntry, ReplicationStats } from './replicator';
 export { TopologyManager, TopologyNode, TopologyType } from './topology';
+export { CausalBroadcast, BroadcastMessage, DeliveryResult } from './causal-broadcast';
